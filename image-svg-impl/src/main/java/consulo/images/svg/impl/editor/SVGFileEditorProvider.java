@@ -1,5 +1,10 @@
 package consulo.images.svg.impl.editor;
 
+import org.jspecify.annotations.Nullable;
+import consulo.application.concurrent.coroutine.ReadLock;
+import consulo.util.concurrent.coroutine.Coroutine;
+import consulo.fileEditor.text.TextEditorRequest;
+import consulo.fileEditor.FileEditorRequest;
 import consulo.annotation.component.ExtensionImpl;
 import consulo.application.concurrent.ApplicationConcurrency;
 import consulo.application.dumb.DumbAware;
@@ -28,7 +33,7 @@ import java.util.concurrent.TimeUnit;
  * @since 2018-08-08
  */
 @ExtensionImpl
-public class SVGFileEditorProvider implements FileEditorProvider, DumbAware {
+public class SVGFileEditorProvider implements FileEditorProvider<TextEditorRequest>, DumbAware {
     private final TextEditorWithPreviewFactory myTextEditorWithPreviewFactory;
     private final ApplicationConcurrency myApplicationConcurrency;
 
@@ -39,8 +44,15 @@ public class SVGFileEditorProvider implements FileEditorProvider, DumbAware {
     }
 
     @Override
-    public boolean accept(@Nonnull Project project, @Nonnull VirtualFile virtualFile) {
-        return virtualFile.getFileType() == SVGFileType.INSTANCE && project.getApplication()
+    @SuppressWarnings("NullAway")
+    public Coroutine<FileEditorRequest<VirtualFile>, @Nullable TextEditorRequest> acceptAsync() {
+        // the cheap check goes first and needs no lock, the document of the text half is loaded under read lock
+        return FileEditorProvider.<FileEditorRequest<VirtualFile>>acceptIf(request -> accept(request) ? request : null)
+            .then(ReadLock.apply(TextEditorProvider::loadDocument));
+    }
+
+    private static boolean accept(FileEditorRequest<VirtualFile> request) {
+        return request.file().getFileType() == SVGFileType.INSTANCE && request.project().getApplication()
             .getExtensionPoint(SVGFileProcessor.class)
             .hasAnyExtensions();
     }
@@ -48,10 +60,12 @@ public class SVGFileEditorProvider implements FileEditorProvider, DumbAware {
     @RequiredUIAccess
     @Nonnull
     @Override
-    public FileEditor createEditor(@Nonnull Project project, @Nonnull VirtualFile file) {
+    public FileEditor create(@Nonnull TextEditorRequest request) {
+        Project project = request.project();
+        VirtualFile file = request.file();
         ImageFileEditor viewer = new ImageFileEditorImpl(project, file);
 
-        TextEditor editor = (TextEditor)TextEditorProvider.getInstance().createEditor(project, file);
+        TextEditor editor = (TextEditor)TextEditorProvider.getInstance().create(request);
         editor.getEditor().getDocument().addDocumentListener(
             new DocumentListener() {
                 private Future<?> myFuture = CompletableFuture.completedFuture(null);

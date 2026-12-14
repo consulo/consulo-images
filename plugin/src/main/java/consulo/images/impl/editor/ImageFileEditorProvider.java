@@ -15,6 +15,9 @@
  */
 package consulo.images.impl.editor;
 
+import org.jspecify.annotations.Nullable;
+import consulo.util.concurrent.coroutine.Coroutine;
+import consulo.fileEditor.FileEditorRequest;
 import consulo.annotation.component.ExtensionImpl;
 import consulo.application.dumb.DumbAware;
 import consulo.disposer.Disposer;
@@ -36,7 +39,7 @@ import jakarta.annotation.Nonnull;
  * @author <a href="mailto:aefimov.box@gmail.com">Alexey Efimov</a>
  */
 @ExtensionImpl
-final class ImageFileEditorProvider implements FileEditorProvider, DumbAware {
+final class ImageFileEditorProvider implements FileEditorProvider<FileEditorRequest<VirtualFile>>, DumbAware {
     private final ImageFileTypeManager typeManager;
 
     @Inject
@@ -45,15 +48,15 @@ final class ImageFileEditorProvider implements FileEditorProvider, DumbAware {
     }
 
     @Override
-    public boolean accept(@Nonnull Project project, @Nonnull VirtualFile file) {
-        return typeManager.getBinaryImageFileType() == file.getFileType();
+    public Coroutine<FileEditorRequest<VirtualFile>, @Nullable FileEditorRequest<VirtualFile>> acceptAsync() {
+        return FileEditorProvider.acceptIf(request -> typeManager.getBinaryImageFileType() == request.file().getFileType() ? request : null);
     }
 
     @RequiredUIAccess
     @Override
     @Nonnull
-    public FileEditor createEditor(@Nonnull Project project, @Nonnull VirtualFile file) {
-        return new ImageFileEditorImpl(project, file);
+    public FileEditor create(@Nonnull FileEditorRequest<VirtualFile> request) {
+        return new ImageFileEditorImpl(request.project(), request.file());
     }
 
     @Override
