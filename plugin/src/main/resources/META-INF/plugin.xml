@@ -57,7 +57,7 @@
             <separator/>
             <reference id="CloseEditor"/>
             <separator/>
-            <reference id="AddToFavorites"/>
+            <reference id="popup@ExpandableBookmarkContextMenu"/>
             <separator/>
             <reference id="VersionControlsGroup"/>
             <separator/>
